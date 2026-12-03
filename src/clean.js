@@ -1,7 +1,8 @@
 /**
  * The cleaning pipeline: a subtitle track in, turns of paragraphs out.
  *
- *   load -> classify -> strip tags -> decode entities -> strip artifacts
+ *   load -> classify -> strip tags -> decode entities -> remove formatting tags
+ *        -> strip artifacts
  *        -> dedup (auto only) -> split into turns -> choose layout -> paragraph
  *
  * Three of those edges are forced rather than stylistic, and the comments
@@ -11,7 +12,8 @@
  * Timing is not used at all. Inter-cue gaps are exactly 0ms on every auto
  * track measured, so no pause threshold can ever fire; `tests/subtitle-track.test.js`
  * holds that measurement. The paragraph signal is YouTube's own ASR
- * punctuation, and the cleaner never inserts a period.
+ * punctuation, and the cleaner never inserts a period. A track with none is
+ * still capped at a maximum paragraph length (ADR-0014).
  *
  * Speaker-change markers are artifacts and come out as text, but they first
  * mark where a turn begins (ADR-0007). The turns are cut from the deduplicated
@@ -23,6 +25,9 @@ import { classifyTrack, isNamedTrack, parseCues } from './subtitle-track.js';
 
 /** A paragraph breaks at the first sentence end after this many words; ADR-0007. */
 const PARAGRAPH_MIN_WORDS = 130;
+
+/** No paragraph holds more words than this; twice the minimum so the two stay linked (ADR-0014). */
+const PARAGRAPH_MAX_WORDS = 2 * PARAGRAPH_MIN_WORDS;
 
 /** A track with this many turns or more is laid out as a dialog; ADR-0007. */
 const DIALOG_MIN_TURNS = 10;
@@ -36,6 +41,13 @@ export const LAYOUTS = ['auto', 'prose', 'dialog', 'meeting'];
 
 /** A word ends a sentence, allowing one closing quote or bracket after the stop. */
 const SENTENCE_END = /[.!?]["')\]]?$/;
+
+/**
+ * A word ends a clause: a comma, colon, Greek ano teleia (U+0387), middle dot
+ * (U+00B7) or semicolon, allowing one closing quote or bracket after it. Where
+ * a paragraph has no sentence end to break at, it breaks here (ADR-0014).
+ */
+const CLAUSE_BREAK = /[,:\u0387\u00b7;]["')\]]?$/;
 
 /**
  * Removes every inline tag, `<` to `>`: a video track's `<c>` word-timing
@@ -66,6 +78,28 @@ export function decodeEntities(text) {
     .replace(/&gt;/g, '>')
     .replace(/&#39;/g, "'")
     .replace(/&quot;/g, '"');
+}
+
+/**
+ * A WebVTT formatting tag, in either end: `<b>`, `<i>`, `<u>` and their
+ * closers, in any case, the opener allowing class annotations (`<b.loud>`).
+ */
+const FORMATTING_TAG = /<\/?[biu](?:\.[^\s>]*)?>/gi;
+
+/**
+ * Removes the formatting tags that `decodeEntities` has just made real. Some
+ * tracks write them escaped, `&lt;b&gt;`, so `stripTags` cannot see them and
+ * decoding turns them into text that would otherwise reach the transcript and
+ * hide a sentence end behind a `</b>` (#28). Runs **after** `decodeEntities`
+ * and before whitespace is collapsed, so `this</b> <b>issue` closes up to
+ * `this issue`; every other decoded `<` or `>` stays.
+ *
+ * Accepted trade-off: a caption that really spells out `<b>`, `<i>` or `<u>`
+ * as text, a video about HTML say, loses it. That is rare and harmless.
+ * Exported for `./meeting.js`.
+ */
+export function removeFormattingTags(text) {
+  return text.replace(FORMATTING_TAG, '');
 }
 
 /**
@@ -181,9 +215,13 @@ function toTurns(words, turnStarts) {
 
 /**
  * Breaks the word stream at the next sentence end once a paragraph has reached
- * `PARAGRAPH_MIN_WORDS` (ADR-0007). It is given one turn's words at a time, so
- * a paragraph never spans two turns. Exported for `./meeting.js`, whose turns
- * are paragraphed by the same rule, with a wider sentence end (ADR-0010).
+ * `PARAGRAPH_MIN_WORDS` (ADR-0007). A paragraph that reaches
+ * `PARAGRAPH_MAX_WORDS` with no sentence end breaks after its last clause break
+ * from the minimum on, or after the maximum itself when it has none; the words
+ * after the break start the next paragraph (ADR-0014). It is given one turn's
+ * words at a time, so a paragraph never spans two turns. Exported for
+ * `./meeting.js`, whose turns are paragraphed by the same rule, with a wider
+ * sentence end (ADR-0010).
  *
  * @param {string[]} words
  * @param {RegExp} [sentenceEnd] what a word must match to end a sentence; the
@@ -199,6 +237,16 @@ export function toParagraphs(words, sentenceEnd = SENTENCE_END) {
     if (current.length >= PARAGRAPH_MIN_WORDS && sentenceEnd.test(word)) {
       paragraphs.push(current.join(' '));
       current = [];
+    } else if (current.length === PARAGRAPH_MAX_WORDS) {
+      let cut = current.length;
+      for (let index = current.length - 1; index >= PARAGRAPH_MIN_WORDS - 1; index -= 1) {
+        if (CLAUSE_BREAK.test(current[index])) {
+          cut = index + 1;
+          break;
+        }
+      }
+      paragraphs.push(current.slice(0, cut).join(' '));
+      current = current.slice(cut);
     }
   }
 
@@ -250,7 +298,9 @@ export function cleanTrack(rawText, { trackKey, layout = 'auto' } = {}) {
   const cues = parseCues(rawText)
     .map((cue) =>
       cue.lines
-        .map((line) => decodeEntities(stripTags(line)).replace(/\s+/g, ' ').trim())
+        .map((line) =>
+          removeFormattingTags(decodeEntities(stripTags(line))).replace(/\s+/g, ' ').trim(),
+        )
         .filter(Boolean),
     )
     .filter((lines) => lines.length > 0);

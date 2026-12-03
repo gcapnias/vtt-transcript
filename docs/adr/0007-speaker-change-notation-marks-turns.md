@@ -39,6 +39,8 @@ although it is manual.
 - Multi-speaker videos with no markers stay prose. That covers auto tracks uploaded before
   about mid-2025, manual tracks without `- `, and every X track.
 - A turn never shares a paragraph with the next turn. A long turn still splits into paragraphs.
+  ADR-0014 caps a paragraph at 260 words, breaking it at the last clause break when no sentence
+  end comes.
 - The paragraph minimum rises from 100 to 130 words for both layouts, so a prose transcript
   comes out differently the next time it is fetched.
 - Detection can be overridden with `--layout prose|dialog`. The default, `auto`, applies the
