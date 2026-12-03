@@ -93,3 +93,16 @@ test('meeting text with escaped formatting tags is cleaned the same way', () => 
   assert.match(body(contents), /Hello there\. x <y> z/);
   assert.doesNotMatch(body(contents), /<\/?[bi]>/);
 });
+
+test('a meeting speaker name is left alone, whatever it spells', () => {
+  const trackText = meetingTrack([
+    { id: '1-0', start: 1, end: 5, speaker: 'Ana &lt;b&gt; Lopez', text: 'Hello there.' },
+  ]);
+  const { contents } = renderMeetingTranscript({
+    trackText,
+    fileName: 'Weekly sync.vtt',
+    modifiedAt: new Date('2026-09-15T12:00:00'),
+    transcribedAt: new Date('2026-09-16T14:03:05.123Z'),
+  });
+  assert.match(body(contents), /Ana <b> Lopez/);
+});
