@@ -84,7 +84,7 @@ export function decodeEntities(text) {
  * A WebVTT formatting tag, in either end: `<b>`, `<i>`, `<u>` and their
  * closers, in any case, the opener allowing class annotations (`<b.loud>`).
  */
-const FORMATTING_TAG = /<\/?[biu](?:\.[^\s>]*)*>/gi;
+const FORMATTING_TAG = /<\/?[biu](?:\.[^\s>]*)?>/gi;
 
 /**
  * Removes the formatting tags that `decodeEntities` has just made real. Some
