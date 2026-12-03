@@ -46,7 +46,7 @@ const SENTENCE_END = /[.!?]["')\]]?$/;
  * (U+00B7) or semicolon, allowing one closing quote or bracket after it. Where
  * a paragraph has no sentence end to break at, it breaks here (ADR-0014).
  */
-const CLAUSE_BREAK = /[,:··;]["')\]]?$/;
+const CLAUSE_BREAK = /[,:\u0387\u00b7;]["')\]]?$/;
 
 /**
  * Removes every inline tag, `<` to `>`: a video track's `<c>` word-timing

@@ -35,7 +35,7 @@ test('a clause break at word 130 counts, and words after it start the next parag
   assert.ok(second.startsWith('w131 '));
 });
 
-for (const mark of [',', ':', '·', '·', ';']) {
+for (const mark of [',', ':', '\u0387', '\u00b7', ';']) {
   test(`a word ending in ${JSON.stringify(mark)} is a clause break, even before a closing quote or bracket`, () => {
     for (const suffix of [mark, `${mark}"`, `${mark})`]) {
       assert.deepEqual(sizes(toParagraphs(words(300, { 200: suffix }))), [200, 100], suffix);
