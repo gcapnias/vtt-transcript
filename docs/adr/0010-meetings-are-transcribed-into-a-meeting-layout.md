@@ -28,6 +28,7 @@ transcript is filed in a `meetings` folder beside the channel folders and listed
 - **A meeting's track is auto**: it is speech recognition, and the glossary has only two kinds.
 - **`;` ends a sentence in the meeting layout only.** Teams writes the Greek question mark as a
   plain `;`. Counting it in prose or dialog would re-paragraph English tracks.
+  ADR-0014 makes `;` a clause break in prose and dialog, used only past the 260-word cap.
 - **Frontmatter:** `title` is the file name without `.vtt`. `url` is omitted and `channel` is
   empty. `duration` is the latest cue end (cues overlap, so not the last one in the file), written
   `M:SS` under an hour and `H:MM:SS` from one, and omitted when the file has no cues. `upload_date`

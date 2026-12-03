@@ -49,7 +49,7 @@ Anything a subtitle track carries that is not spoken content: a provenance credi
 _Avoid_: Noise, junk, markup, tag
 
 **Paragraph**:
-A run of consecutive cues merged into prose, broken at the first sentence end after a minimum word count. In a dialog, a paragraph never spans two turns.
+A run of consecutive cues merged into prose, broken at the first sentence end after a minimum word count, or, when no sentence end comes before a maximum word count, at the last clause break between the two, or at the maximum itself. In a dialog or a meeting, a paragraph never spans two turns.
 _Avoid_: Block, chunk, section
 
 **Layout**:
