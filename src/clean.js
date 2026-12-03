@@ -1,7 +1,8 @@
 /**
  * The cleaning pipeline: a subtitle track in, turns of paragraphs out.
  *
- *   load -> classify -> strip tags -> decode entities -> strip artifacts
+ *   load -> classify -> strip tags -> decode entities -> remove formatting tags
+ *        -> strip artifacts
  *        -> dedup (auto only) -> split into turns -> choose layout -> paragraph
  *
  * Three of those edges are forced rather than stylistic, and the comments
@@ -77,6 +78,28 @@ export function decodeEntities(text) {
     .replace(/&gt;/g, '>')
     .replace(/&#39;/g, "'")
     .replace(/&quot;/g, '"');
+}
+
+/**
+ * A WebVTT formatting tag, in either end: `<b>`, `<i>`, `<u>` and their
+ * closers, in any case, the opener allowing class annotations (`<b.loud>`).
+ */
+const FORMATTING_TAG = /<\/?[biu](?:\.[^\s>]*)*>/gi;
+
+/**
+ * Removes the formatting tags that `decodeEntities` has just made real. Some
+ * tracks write them escaped, `&lt;b&gt;`, so `stripTags` cannot see them and
+ * decoding turns them into text that would otherwise reach the transcript and
+ * hide a sentence end behind a `</b>` (#28). Runs **after** `decodeEntities`
+ * and before whitespace is collapsed, so `this</b> <b>issue` closes up to
+ * `this issue`; every other decoded `<` or `>` stays.
+ *
+ * Accepted trade-off: a caption that really spells out `<b>`, `<i>` or `<u>`
+ * as text, a video about HTML say, loses it. That is rare and harmless.
+ * Exported for `./meeting.js`.
+ */
+export function removeFormattingTags(text) {
+  return text.replace(FORMATTING_TAG, '');
 }
 
 /**
@@ -275,7 +298,9 @@ export function cleanTrack(rawText, { trackKey, layout = 'auto' } = {}) {
   const cues = parseCues(rawText)
     .map((cue) =>
       cue.lines
-        .map((line) => decodeEntities(stripTags(line)).replace(/\s+/g, ' ').trim())
+        .map((line) =>
+          removeFormattingTags(decodeEntities(stripTags(line))).replace(/\s+/g, ' ').trim(),
+        )
         .filter(Boolean),
     )
     .filter((lines) => lines.length > 0);

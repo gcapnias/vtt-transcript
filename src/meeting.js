@@ -17,7 +17,7 @@
  */
 
 import { stripArtifacts } from './artifacts.js';
-import { decodeEntities, stripTags, toParagraphs } from './clean.js';
+import { decodeEntities, removeFormattingTags, stripTags, toParagraphs } from './clean.js';
 import { parseCues } from './subtitle-track.js';
 
 /** Teams' cue id: `<uuid>/<utterance>-<part>`. The uuid and utterance together name the utterance. */
@@ -44,7 +44,7 @@ const VOICE_BOUNDARY = /<v(?:\.[^\s>]*)*\s+([^>]*)>|<\/v>/gi;
 function wordsOf(text) {
   const lines = text
     .split('\n')
-    .map((line) => collapse(decodeEntities(stripTags(line))))
+    .map((line) => collapse(removeFormattingTags(decodeEntities(stripTags(line)))))
     .filter(Boolean);
   const [{ text: spoken = '' } = {}] = stripArtifacts([lines], 'auto');
   return spoken.split(' ').filter(Boolean);
